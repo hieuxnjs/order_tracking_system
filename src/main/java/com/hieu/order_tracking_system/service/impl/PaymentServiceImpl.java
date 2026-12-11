@@ -1,5 +1,6 @@
 package com.hieu.order_tracking_system.service.impl;
 
+import com.hieu.order_tracking_system.component.VnPayHelper;
 import com.hieu.order_tracking_system.dto.request.InitiatePaymentRequest;
 import com.hieu.order_tracking_system.dto.request.PaymentWebhookRequest;
 import com.hieu.order_tracking_system.dto.request.RefundPaymentRequest;
@@ -34,12 +35,15 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class PaymentServiceImpl implements PaymentService {
+
+    private final VnPayHelper vnPayHelper;
 
     private static final Set<OrderStatus> COD_CONFIRMABLE_ORDER_STATUSES = EnumSet.of(
             OrderStatus.SHIPPING,
@@ -61,7 +65,7 @@ public class PaymentServiceImpl implements PaymentService {
 
     @Override
     @Transactional
-    public PaymentInitiateResponse initiateOnlinePayment(String orderId, InitiatePaymentRequest request) {
+    public PaymentInitiateResponse initiateOnlinePayment(String orderId, InitiatePaymentRequest request, String clientIp) {
         Order order = orderRepository.findActiveByIdWithDetails(orderId)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.RESOURCE_NOT_FOUND, "Không tìm thấy đơn hàng"));
 
@@ -106,7 +110,9 @@ public class PaymentServiceImpl implements PaymentService {
         payment.setPaymentStatus(PaymentStatus.PENDING);
         paymentRepository.save(payment);
 
-        String mockPaymentUrl = buildMockGatewayUrl(payment.getPaymentProvider(), order);
+        String paymentUrl = (payment.getPaymentProvider() == PaymentProvider.VNPAY)
+                ? vnPayHelper.createPaymentUrl(order, clientIp)
+                : buildMockGatewayUrl(payment.getPaymentProvider(), order);
 
         return PaymentInitiateResponse.builder()
                 .paymentId(payment.getId())
@@ -114,9 +120,33 @@ public class PaymentServiceImpl implements PaymentService {
                 .orderCode(order.getOrderCode())
                 .paymentProvider(payment.getPaymentProvider())
                 .amount(payment.getAmount())
-                .paymentUrl(mockPaymentUrl)
+                .paymentUrl(paymentUrl) // <-- Sửa từ mockPaymentUrl thành paymentUrl
                 .expiredAt(order.getPaymentExpiredAt())
                 .build();
+    }
+
+    @Override
+    @Transactional
+    public OrderDetailResponse handleVnPayReturn(Map<String, String> params) {
+        if (!vnPayHelper.verifySignature(params)) {
+            throw new ApplicationException(ErrorCode.VALIDATION_FAILED, "Chữ ký xác thực từ VNPAY không hợp lệ");
+        }
+
+        String orderCode = params.get("vnp_TxnRef");
+        String responseCode = params.get("vnp_ResponseCode");
+        String transactionStatus = params.get("vnp_TransactionStatus");
+        String transactionNo = params.getOrDefault("vnp_TransactionNo", "VNP-" + System.currentTimeMillis());
+
+        boolean isSuccess = "00".equals(responseCode) && "00".equals(transactionStatus);
+
+        PaymentWebhookRequest webhookRequest = new PaymentWebhookRequest();
+        webhookRequest.setOrderCode(orderCode);
+        webhookRequest.setProviderTransactionId(transactionNo);
+        webhookRequest.setPaymentProvider(PaymentProvider.VNPAY);
+        webhookRequest.setSuccess(isSuccess);
+        webhookRequest.setRawPayload(params.toString());
+
+        return orderService.handlePaymentWebhook(webhookRequest);
     }
 
     @Override

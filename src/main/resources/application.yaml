@@ -61,7 +61,11 @@ cloudinary:
   cloud-name: ${CLOUDINARY_CLOUD_NAME:your-cloud-name}
   api-key: ${CLOUDINARY_API_KEY:your-api-key}
   api-secret: ${CLOUDINARY_API_SECRET:your-api-secret}
-
+vnpay:
+  pay-url: https://sandbox.vnpayment.vn/paymentv2/vpcpay.html
+  tmn-code: ${VNPAY_TMN_CODE:your-tmn-code}
+  hash-secret: ${VNPAY_HASH_SECRET:your-hash-secret}
+  return-url: ${VNPAY_RETURN_URL:http://localhost:8080/api/v1/payments/webhook/vnpay-return}
 app:
   export:
     batch-size: 500

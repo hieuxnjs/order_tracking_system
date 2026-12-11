@@ -1,5 +1,6 @@
 package com.hieu.order_tracking_system.controller;
 
+import com.hieu.order_tracking_system.component.VnPayHelper;
 import com.hieu.order_tracking_system.dto.request.InitiatePaymentRequest;
 import com.hieu.order_tracking_system.dto.request.PaymentWebhookRequest;
 import com.hieu.order_tracking_system.dto.request.RefundPaymentRequest;
@@ -19,9 +20,11 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import jakarta.servlet.http.HttpServletRequest;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/payments")
@@ -30,17 +33,30 @@ import java.util.List;
 public class PaymentController {
 
     private final PaymentService paymentService;
+    private final VnPayHelper vnPayHelper;
 
     @PostMapping("/orders/{orderId}/initiate")
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     @Operation(summary = "Khởi tạo / lấy lại đường dẫn thanh toán Online cho đơn hàng đang chờ thanh toán")
     public ResponseEntity<BaseResponse<PaymentInitiateResponse>> initiateOnlinePayment(
             @PathVariable String orderId,
-            @RequestBody(required = false) InitiatePaymentRequest request) {
+            @RequestBody(required = false) InitiatePaymentRequest request,
+            HttpServletRequest httpRequest) {
+        String clientIp = vnPayHelper.extractClientIp(httpRequest);
+        return ResponseEntity.ok(BaseResponse.ok(
+                paymentService.initiateOnlinePayment(orderId, request, clientIp),
+                "Khởi tạo đường dẫn thanh toán thành công"
+        ));
+    }
+
+    @GetMapping("/webhook/vnpay-return")
+    @Operation(summary = "[PUBLIC] Nhận kết quả trả về từ cổng thanh toán VNPAY Sandbox")
+    public ResponseEntity<BaseResponse<OrderDetailResponse>> handleVnPayReturn(
+            @RequestParam Map<String, String> params) {
         return ResponseEntity.ok(
                 BaseResponse.ok(
-                        paymentService.initiateOnlinePayment(orderId, request),
-                        "Khởi tạo đường dẫn thanh toán thành công"
+                        paymentService.handleVnPayReturn(params),
+                        "Đã xác thực và cập nhật kết quả thanh toán VNPAY"
                 )
         );
     }

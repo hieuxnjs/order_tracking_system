@@ -14,9 +14,11 @@ import org.springframework.data.domain.Pageable;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 public interface PaymentService {
-    PaymentInitiateResponse initiateOnlinePayment(String orderId, InitiatePaymentRequest request);
+    PaymentInitiateResponse initiateOnlinePayment(String orderId, InitiatePaymentRequest request, String clientIp);
+    OrderDetailResponse handleVnPayReturn(Map<String, String> params);
     OrderDetailResponse handlePaymentWebhook(PaymentWebhookRequest request);
     List<PaymentDetailResponse> getPaymentsByOrderId(String orderId);
     PaymentDetailResponse getPaymentById(String paymentId);

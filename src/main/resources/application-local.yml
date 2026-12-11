@@ -1,0 +1,16 @@
+spring:
+  datasource:
+    password: "123456"
+  mail:
+    username: "email_cua_ban@gmail.com"
+    password: "app_password_16_ky_tu"
+
+cloudinary:
+  cloud-name: "dnckn5xs"
+  api-key: "597664116618147"
+  api-secret: "oE4OdA0cO-MinDLszzhmZzETL8k"
+
+vnpay:
+  tmn-code: "HNQ7285Q"
+  hash-secret: "NSTXYZGVDQPVMORYVXCUPJOHZKRRDGNE"
+  return-url: "http://localhost:8080/api/v1/payments/webhook/vnpay-return"
