@@ -1,16 +1,22 @@
 package com.hieu.order_tracking_system.entity;
 
+import com.hieu.order_tracking_system.enums.Role;
 import com.hieu.order_tracking_system.enums.UserStatus;
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.Setter;
-import com.hieu.order_tracking_system.enums.UserRole;
+import lombok.*;
+import lombok.experimental.SuperBuilder;
 
-@Getter
-@Setter
+import java.io.Serializable;
+import java.time.LocalDateTime;
+
 @Entity
 @Table(name = "users")
-public class User extends BaseEntity {
+@Getter
+@Setter
+@SuperBuilder
+@NoArgsConstructor
+@AllArgsConstructor
+public class User extends BaseEntity implements Serializable {
 
     @Column(name = "email", nullable = false, unique = true)
     private String email;
@@ -24,11 +30,25 @@ public class User extends BaseEntity {
     @Column(name = "phone", length = 20)
     private String phone;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "role", nullable = false)
-    private UserRole role;
+    @Column(name = "avatar_url", length = 500)
+    private String avatarUrl;
 
+    @Column(name = "avatar_public_id")
+    private String avatarPublicId;
+
+    @Builder.Default
     @Enumerated(EnumType.STRING)
-    @Column(name = "status", length = 50)
+    @Column(name = "role", length = 50, nullable = false)
+    private Role role = Role.USER;
+
+    @Builder.Default
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", length = 50, nullable = false)
     private UserStatus status = UserStatus.ACTIVE;
+
+    @Column(name = "reset_token")
+    private String resetToken;
+
+    @Column(name = "reset_token_expired_at")
+    private LocalDateTime resetTokenExpiredAt;
 }

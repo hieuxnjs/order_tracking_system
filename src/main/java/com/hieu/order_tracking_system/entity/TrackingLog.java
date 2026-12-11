@@ -6,34 +6,36 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import lombok.experimental.SuperBuilder;
 
+@Entity
+@Table(name = "tracking_logs")
 @Getter
 @Setter
-@Entity
-@AllArgsConstructor
+@SuperBuilder
 @NoArgsConstructor
-@Table(name = "tracking_logs")
+@AllArgsConstructor
 public class TrackingLog extends BaseEntity {
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "order_id", nullable = false)
+    private Order order;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "actor_id")
+    private User actor;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "old_status", length = 50)
     private OrderStatus oldStatus;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "new_status", nullable = false, length = 50)
+    @Column(name = "new_status", length = 50, nullable = false)
     private OrderStatus newStatus;
 
-    @Column(name = "location", length = 255)
+    @Column(name = "location")
     private String location;
 
     @Column(name = "description", columnDefinition = "TEXT")
     private String description;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "order_id", nullable = false)
-    private OrderEntity order;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "update_by")
-    private User updateBy;
 }

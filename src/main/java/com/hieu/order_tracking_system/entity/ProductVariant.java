@@ -1,30 +1,44 @@
 package com.hieu.order_tracking_system.entity;
 
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.Setter;
+import lombok.*;
+import lombok.experimental.SuperBuilder;
 
 import java.math.BigDecimal;
 
-@Getter
-@Setter
 @Entity
 @Table(name = "product_variants")
+@Getter
+@Setter
+@SuperBuilder
+@NoArgsConstructor
+@AllArgsConstructor
 public class ProductVariant extends BaseEntity {
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "product_id", nullable = false)
+    private Product product;
 
     @Column(name = "variant_name", nullable = false)
     private String variantName;
 
-    @Column(name = "sku", nullable = false, unique = true)
+    @Column(name = "sku", length = 100, nullable = false, unique = true)
     private String sku;
 
-    @Column(name = "price", nullable = false, precision = 15, scale = 2)
+    @Column(name = "price", precision = 15, scale = 2, nullable = false)
     private BigDecimal price;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "product_id", nullable = false)
-    private Product product;
+    @Builder.Default
+    @Column(name = "weight_gram", nullable = false)
+    private Integer weightGram = 0;
 
-    @OneToOne(mappedBy = "productVariant", fetch = FetchType.LAZY)
-    private Inventory inventory;
+    @Builder.Default
+    @Column(name = "quantity_in_stock", nullable = false)
+    private Integer quantityInStock = 0;
+
+    @Column(name = "image_url", length = 500)
+    private String imageUrl;
+
+    @Column(name = "image_public_id")
+    private String imagePublicId;
 }

@@ -1,11 +1,26 @@
 package com.hieu.order_tracking_system.enums;
 
+import java.util.EnumSet;
+import java.util.Set;
+
 public enum ReturnStatus {
-    REQUESTED,          // Khách hàng vừa gửi yêu cầu
-    APPROVED,           // Người bán Đã phê duyệt
-    REJECTED,           // Người bán Từ chối trả hàng
-    IN_TRANSIT,         // Hàng hoàn đang trên đường về kho
-    WAREHOUSE_RECEIVED, // Kho đã nhận được hàng hoàn
-    RESTOCKED,          // Đã nhập lại vào kho
-    REFUNDED          // Đã hoàn tiền cho khách
+    REQUESTED,
+    IN_TRANSIT,
+    WAREHOUSE_RECEIVED,
+    RESTOCKED,
+    REFUNDED;
+
+    public Set<ReturnStatus> allowedNextStatuses() {
+        return switch (this) {
+            case REQUESTED -> EnumSet.of(IN_TRANSIT, WAREHOUSE_RECEIVED);
+            case IN_TRANSIT -> EnumSet.of(WAREHOUSE_RECEIVED);
+            case WAREHOUSE_RECEIVED -> EnumSet.of(RESTOCKED, REFUNDED);
+            case RESTOCKED -> EnumSet.of(REFUNDED);
+            case REFUNDED -> EnumSet.noneOf(ReturnStatus.class);
+        };
+    }
+
+    public boolean canTransitionTo(ReturnStatus target) {
+        return target != null && allowedNextStatuses().contains(target);
+    }
 }

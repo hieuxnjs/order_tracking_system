@@ -1,31 +1,39 @@
 package com.hieu.order_tracking_system.mapper;
 
-import com.hieu.order_tracking_system.dto.PricingResult;
-import com.hieu.order_tracking_system.dto.response.OrderSummaryRes;
-import com.hieu.order_tracking_system.dto.response.PlaceOrderRes;
-import com.hieu.order_tracking_system.entity.OrderEntity;
-import org.springframework.stereotype.Component;
+import com.hieu.order_tracking_system.dto.response.*;
+import com.hieu.order_tracking_system.entity.Order;
+import com.hieu.order_tracking_system.entity.OrderItem;
+import com.hieu.order_tracking_system.entity.Payment;
+import com.hieu.order_tracking_system.entity.TrackingLog;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
 
-@Component
-public class OrderMapper {
+import java.util.List;
 
-    //dto OrderSummary
-    public OrderSummaryRes toOrderSummaryRes(PricingResult pricing) {
-        OrderSummaryRes res = new OrderSummaryRes();
-        res.setSubtotal(pricing.getSubtotal());
-        res.setDiscountAmount(pricing.getDiscountAmount());
-        res.setShippingFee(pricing.getShippingFee());
-        res.setGrandTotal(pricing.getGrandTotal());
-        return res;
-    }
+@Mapper(config = BaseMapperConfig.class)
+public interface OrderMapper {
 
-    //map OrderEntity ->  dto PlaceOrder
-    public PlaceOrderRes toPlaceOrderRes(OrderEntity order) {
-        PlaceOrderRes res = new PlaceOrderRes();
-        res.setOrderId(order.getId());
-        res.setOrderCode(order.getOrderCode());
-        res.setGrandTotal(order.getGrandTotal());
-        res.setOrderStatus(order.getOrderStatus().name());
-        return res;
-    }
+    OrderSummaryResponse toSummaryResponse(Order order);
+
+    @Mapping(target = "productVariantId", source = "productVariant.id")
+    OrderItemResponse toOrderItemResponse(OrderItem item);
+
+    PaymentResponse toPaymentResponse(Payment payment);
+
+    @Mapping(target = "actorName", expression = "java(log.getActor() != null ? log.getActor().getFullName() : \"Hệ thống\")")
+    @Mapping(target = "actorRole", expression = "java(log.getActor() != null ? log.getActor().getRole().name() : \"SYSTEM\")")
+    TrackingLogResponse toTrackingLogResponse(TrackingLog log);
+
+    @Mapping(target = "id", source = "order.id")
+    @Mapping(target = "createdAt", source = "order.createdAt")
+    @Mapping(target = "updatedAt", source = "order.updatedAt")
+    @Mapping(target = "userId", source = "order.user.id")
+    @Mapping(target = "customerEmail", source = "order.user.email")
+    @Mapping(target = "carrierName", expression = "java(order.getCarrierCode() != null ? order.getCarrierCode().getDisplayName() : null)")
+    @Mapping(target = "discountCouponCode", source = "order.discountCoupon.code")
+    @Mapping(target = "freeshipCouponCode", source = "order.freeshipCoupon.code")
+    @Mapping(target = "items", source = "order.items")
+    @Mapping(target = "payment", source = "payment")
+    @Mapping(target = "trackingLogs", source = "trackingLogs")
+    OrderDetailResponse toDetailResponse(Order order, Payment payment, List<TrackingLog> trackingLogs);
 }

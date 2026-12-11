@@ -1,75 +1,96 @@
 package com.hieu.order_tracking_system.controller;
 
-import com.hieu.order_tracking_system.dto.request.CreateReturnReq;
+import com.hieu.order_tracking_system.dto.request.CreateReturnRequest;
+import com.hieu.order_tracking_system.dto.request.UpdateReturnStatusRequest;
 import com.hieu.order_tracking_system.dto.response.BaseResponse;
 import com.hieu.order_tracking_system.dto.response.PageResponse;
-import com.hieu.order_tracking_system.dto.response.ReturnRes;
+import com.hieu.order_tracking_system.dto.response.ReturnResponse;
+import com.hieu.order_tracking_system.enums.ReturnOriginType;
+import com.hieu.order_tracking_system.enums.ReturnReason;
+import com.hieu.order_tracking_system.enums.ReturnStatus;
 import com.hieu.order_tracking_system.service.ReturnService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
-import java.security.Principal;
-import java.util.List;
-
 @RestController
 @RequestMapping("/api/v1/returns")
 @RequiredArgsConstructor
+@Tag(name = "Return & Refund Management", description = "Quản lý yêu cầu hoàn trả hàng, nhập lại tồn kho và hoàn tiền")
 public class ReturnController {
 
     private final ReturnService returnService;
 
-    // API: Người mua gửi yêu cầu trả hàng
-    @PreAuthorize("hasRole('BUYER')")
     @PostMapping
-    public ResponseEntity<BaseResponse<ReturnRes>> createReturnRequest(@Valid @RequestBody CreateReturnReq request, Principal principal) {
-        String email = principal.getName();
-        ReturnRes response = returnService.createReturnRequest(email, request);
-        return ResponseEntity.ok(BaseResponse.success(response, "Tạo yêu cầu hoàn trả thành công"));
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN', 'SHIPPER')")
+    @Operation(summary = "Tạo yêu cầu hoàn trả hàng cho đơn đã giao (DELIVERED) hoặc giao thất bại")
+    public ResponseEntity<BaseResponse<ReturnResponse>> createReturnRequest(
+            @Valid @RequestBody CreateReturnRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(BaseResponse.created(
+                        returnService.createReturnRequest(request),
+                        "Tạo yêu cầu hoàn trả thành công"
+                ));
     }
 
-    // API: Lấy danh sách trả hàng theo userId
-    @PreAuthorize("hasRole('BUYER')")
-    @GetMapping("/user/{userId}")
-    public ResponseEntity<BaseResponse<List<ReturnRes>>> getReturnsByUserId(@PathVariable String userId, Principal principal) {
-        String email = principal.getName();
-        List<ReturnRes> responses = returnService.getReturnsByUserId(email, userId);
-        return ResponseEntity.ok(BaseResponse.success(responses, "Lấy danh sách thành công"));
+    @GetMapping("/my-returns")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
+    @Operation(summary = "Xem danh sách yêu cầu hoàn trả của tài khoản hiện tại")
+    public ResponseEntity<BaseResponse<PageResponse<ReturnResponse>>> getMyReturns(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        Pageable pageable = PageRequest.of(
+                Math.max(page, 0),
+                Math.min(Math.max(size, 1), 100),
+                Sort.by(Sort.Direction.DESC, "createdAt")
+        );
+        return ResponseEntity.ok(BaseResponse.ok(returnService.getMyReturns(pageable)));
     }
 
-    // API: Lấy danh sách trả hàng theo OrderId
-    @PreAuthorize("hasAnyRole('BUYER', 'SELLER')")
-    @GetMapping("/order/{orderId}")
-    public ResponseEntity<BaseResponse<List<ReturnRes>>> getReturnsByOrderId(@PathVariable String orderId, Principal principal) {
-        String email = principal.getName();
-        List<ReturnRes> responses = returnService.getReturnsByOrderId(email, orderId);
-        return ResponseEntity.ok(BaseResponse.success(responses, "Lấy danh sách thành công"));
-    }
-
-    // API : lấy toàn bộ danh sách yêu cầu trả hàng
-    @PreAuthorize("hasRole('SELLER')")
     @GetMapping
-    public ResponseEntity<BaseResponse<PageResponse<ReturnRes>>> getAllReturns(@RequestParam(value = "page", defaultValue = "0") int page, @RequestParam(value = "size", defaultValue = "10") int size) {
-        PageResponse<ReturnRes> response = returnService.getAllReturns(page, size);
-        return ResponseEntity.ok(BaseResponse.success(response, "Lấy danh sách thành công"));
+    @PreAuthorize("hasAnyRole('ADMIN', 'SHIPPER')")
+    @Operation(summary = "[ADMIN / SHIPPER] Tra cứu và lọc toàn bộ yêu cầu hoàn trả trong hệ thống")
+    public ResponseEntity<BaseResponse<PageResponse<ReturnResponse>>> searchReturns(
+            @RequestParam(required = false) ReturnStatus status,
+            @RequestParam(required = false) ReturnOriginType originType,
+            @RequestParam(required = false) ReturnReason reason,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        Pageable pageable = PageRequest.of(
+                Math.max(page, 0),
+                Math.min(Math.max(size, 1), 100),
+                Sort.by(Sort.Direction.DESC, "createdAt")
+        );
+        return ResponseEntity.ok(
+                BaseResponse.ok(returnService.searchReturns(status, originType, reason, pageable))
+        );
     }
 
-    // API : Cập nhật trạng thái đơn trả
-    @PreAuthorize("hasRole('SELLER')")
-    @PutMapping("/{returnId}/status")
-    public ResponseEntity<BaseResponse<ReturnRes>> updateReturnStatus(@PathVariable String returnId, @RequestParam("status") String status) {
-        ReturnRes response = returnService.updateReturnStatus(returnId, status);
-        return ResponseEntity.ok(BaseResponse.success(response, "Cập nhật trạng thái thành công"));
+    @GetMapping("/{id}")
+    @Operation(summary = "Xem chi tiết một yêu cầu hoàn trả")
+    public ResponseEntity<BaseResponse<ReturnResponse>> getReturnById(@PathVariable String id) {
+        return ResponseEntity.ok(BaseResponse.ok(returnService.getReturnById(id)));
     }
 
-    // API : xem chi tiết yêu cầu trả hàng
-    @PreAuthorize("hasAnyRole('BUYER', 'SELLER')")
-    @GetMapping("/{returnId}")
-    public ResponseEntity<BaseResponse<ReturnRes>> getReturnById(@PathVariable("returnId") String returnId, Principal principal) {
-        String email = principal.getName();
-        ReturnRes response = returnService.getReturnById(email, returnId);
-        return ResponseEntity.ok(BaseResponse.success(response, "Lấy chi tiết trả hàng thành công"));
+    @PatchMapping("/{id}/status")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SHIPPER')")
+    @Operation(summary = "[ADMIN / SHIPPER] Cập nhật trạng thái hoàn trả (IN_TRANSIT -> WAREHOUSE_RECEIVED -> RESTOCKED -> REFUNDED)")
+    public ResponseEntity<BaseResponse<ReturnResponse>> updateReturnStatus(
+            @PathVariable String id,
+            @Valid @RequestBody UpdateReturnStatusRequest request) {
+        return ResponseEntity.ok(
+                BaseResponse.ok(
+                        returnService.updateReturnStatus(id, request),
+                        "Cập nhật trạng thái hoàn trả thành công"
+                )
+        );
     }
 }

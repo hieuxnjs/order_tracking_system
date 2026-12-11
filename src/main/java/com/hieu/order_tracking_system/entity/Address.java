@@ -2,39 +2,38 @@ package com.hieu.order_tracking_system.entity;
 
 
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import lombok.*;
+import lombok.experimental.SuperBuilder;
 
+@Entity
+@Table(name = "addresses")
 @Getter
 @Setter
-@Entity
-@AllArgsConstructor
+@SuperBuilder
 @NoArgsConstructor
-@Table(name = "addresses")
+@AllArgsConstructor
 public class Address extends BaseEntity {
 
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "user_id", nullable = false)
+    private User user;
 
     @Column(name = "recipient_name", nullable = false)
     private String recipientName;
 
-    @Column(name = "recipient_phone", nullable = false, length = 20)
+    @Column(name = "recipient_phone", length = 20, nullable = false)
     private String recipientPhone;
 
-    @Column(name = "province_city", nullable = false, length = 100)
+    @Column(name = "province_city", length = 100, nullable = false)
     private String provinceCity;
 
-    @Column(name = "ward_commune", nullable = false, length = 100)
+    @Column(name = "ward_commune", length = 100, nullable = false)
     private String wardCommune;
 
     @Column(name = "detail", nullable = false)
     private String detail;
 
+    @Builder.Default
     @Column(name = "is_default", nullable = false)
     private Boolean isDefault = false;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user_id", nullable = false)
-    private User user;
 }
